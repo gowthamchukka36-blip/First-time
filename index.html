@@ -1,0 +1,399 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>The Vijju Cinematic Journey</title>
+    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700&family=Inter:wght@300;400;600&family=Dancing+Script:wght@700&display=swap" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
+    
+    <style>
+        :root {
+            --gold: #d4af37;
+            --glass: rgba(255, 255, 255, 0.03);
+            --border: rgba(212, 175, 55, 0.3);
+            --text-primary: #f8fafc;
+            --font-header: 'Cinzel', serif;
+            --font-body: 'Inter', sans-serif;
+            --font-accent: 'Dancing Script', cursive;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+        
+        body {
+            background: #020617;
+            color: var(--text-primary);
+            font-family: var(--font-body);
+            overflow: hidden;
+            height: 100vh;
+        }
+
+        /* --- BACKGROUND ENGINE --- */
+        #canvas-container {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            z-index: -1;
+        }
+
+        /* --- STATE MANAGER OVERLAY --- */
+        #app-shell {
+            position: relative;
+            z-index: 10;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            backdrop-filter: blur(5px);
+        }
+
+        /* --- AUTH MODULE --- */
+        #auth-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(0,0,0,0.9);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+            transition: opacity 0.8s ease;
+        }
+
+        .glass-card {
+            background: var(--glass);
+            backdrop-filter: blur(30px);
+            border: 1px solid var(--border);
+            border-radius: 20px;
+            padding: 2.5rem;
+            text-align: center;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+            max-width: 400px;
+            width: 90%;
+        }
+
+        input {
+            background: transparent;
+            border: 1px solid var(--border);
+            color: white;
+            padding: 12px;
+            border-radius: 8px;
+            text-align: center;
+            font-size: 1.2rem;
+            margin: 1.5rem 0;
+            width: 100%;
+        }
+
+        /* --- NAVIGATION TABS --- */
+        .nav-bar {
+            display: flex;
+            overflow-x: auto;
+            padding: 1rem;
+            gap: 1rem;
+            background: rgba(0,0,0,0.5);
+            border-bottom: 1px solid var(--border);
+        }
+
+        .tab-btn {
+            padding: 8px 20px;
+            white-space: nowrap;
+            background: var(--glass);
+            border: 1px solid var(--border);
+            color: var(--gold);
+            cursor: pointer;
+            border-radius: 50px;
+            font-family: var(--font-header);
+            font-size: 0.8rem;
+        }
+
+        .tab-btn.active { background: var(--gold); color: black; }
+
+        /* --- CONTENT MODULES --- */
+        .module {
+            display: none;
+            flex: 1;
+            padding: 2rem;
+            overflow-y: auto;
+            animation: fadeIn 0.5s ease;
+        }
+
+        .module.active { display: block; }
+
+        /* Special Styling for Tabs */
+        .journey-card {
+            perspective: 1000px;
+            height: 300px;
+        }
+        .card-inner {
+            position: relative; width: 100%; height: 100%;
+            transition: transform 0.8s; transform-style: preserve-3d;
+            cursor: pointer;
+        }
+        .card-inner.flipped { transform: rotateY(180deg); }
+        .card-front, .card-back {
+            position: absolute; width: 100%; height: 100%;
+            backface-visibility: hidden; display: flex; align-items: center;
+            justify-content: center; padding: 20px; text-align: center;
+            border: 1px solid var(--gold); border-radius: 15px;
+            background: rgba(15, 23, 42, 0.8);
+        }
+        .card-back { transform: rotateY(180deg); color: var(--gold); }
+
+        .xo-grid {
+            display: grid; grid-template-columns: repeat(3, 1fr);
+            gap: 10px; max-width: 300px; margin: 2rem auto;
+        }
+        .xo-cell {
+            aspect-ratio: 1; background: var(--glass);
+            border: 1px solid var(--border); display: flex;
+            align-items: center; justify-content: center; font-size: 2rem;
+        }
+
+        #star-canvas { width: 100%; height: 300px; background: black; border-radius: 15px; }
+
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+        .victory-msg { font-family: var(--font-accent); color: var(--gold); font-size: 2rem; }
+    </style>
+</head>
+<body>
+
+    <div id="canvas-container"></div>
+
+    <div id="auth-overlay">
+        <div class="glass-card">
+            <h1 style="font-family: var(--font-header); color: var(--gold);">Enter Secret Date</h1>
+            <input type="text" id="passInput" placeholder="DD-MM-YYYY">
+            <button class="tab-btn" onclick="STATE_MANAGER.verifyAuth()">Unlock Journey</button>
+            <p id="errorMsg" style="color: #ef4444; margin-top: 10px; font-size: 0.8rem;"></p>
+        </div>
+    </div>
+
+    <div id="app-shell" style="display: none;">
+        <nav class="nav-bar" id="tabLinks"></nav>
+
+        <main id="content-area">
+            <div id="tab-2" class="module">
+                <h2 style="font-family: var(--font-header); margin-bottom: 2rem;">Journey</h2>
+                <div class="journey-card" onclick="this.querySelector('.card-inner').classList.toggle('flipped')">
+                    <div class="card-inner">
+                        <div class="card-front">School Days... (Click to flip)</div>
+                        <div class="card-back">School days mistakes unnay, kani avi nannu marchayi. Every mistake was a lesson leading to you. 🤍</div>
+                    </div>
+                </div>
+            </div>
+
+            <div id="tab-3" class="module">
+                <div class="glass-card" style="max-width: 100%;">
+                    <p style="font-size: 1.5rem; line-height: 1.8;">
+                        "Andaru niku against ga undi... nv right ani prove cheyadaniki na <span style="color: var(--gold)">100% efforts</span> pedatha maa."
+                    </p>
+                </div>
+            </div>
+
+            <div id="tab-5" class="module text-center">
+                <h2 style="font-family: var(--font-header);">Heart ❤️ vs Moon 🌙</h2>
+                <div class="xo-grid" id="xoGrid"></div>
+                <div id="xoStatus" class="victory-msg"></div>
+            </div>
+
+            <div id="tab-6" class="module">
+                <div class="glass-card">
+                    <h3 id="clickCountDisplay">Clicks Left: 50</h3>
+                    <button id="promiseBtn" class="tab-btn" style="margin-top: 2rem;">TAP TO PROMISE</button>
+                    <p id="promiseFinal" style="display:none; margin-top: 20px; font-family: var(--font-accent); font-size: 1.8rem;">
+                        Time maarina… Finally I love you Vijju ❤️
+                    </p>
+                </div>
+            </div>
+
+            <div id="tab-13" class="module">
+                <p>Click to spawn stars in your sky...</p>
+                <canvas id="star-canvas"></canvas>
+            </div>
+
+            <div id="tab-14" class="module">
+                <h2 style="font-family: var(--font-header);">Syncing Hearts...</h2>
+                <div style="width: 100%; height: 20px; background: #1e293b; border-radius: 10px; margin-top: 2rem;">
+                    <div id="love-bar" style="width: 0%; height: 100%; background: var(--gold); border-radius: 10px;"></div>
+                </div>
+                <button class="tab-btn" style="margin-top: 1rem;" onclick="STATE_MANAGER.boostMeter()">Charge Love Meter</button>
+            </div>
+
+            <div id="tab-15" class="module">
+                <div id="silence-loader">Revealing Truth...</div>
+                <div id="final-choice" style="display: none;">
+                    <h1 style="font-family: var(--font-accent); margin-bottom: 2rem;">What will you do?</h1>
+                    <div style="display:flex; gap: 1rem; justify-content: center;">
+                        <button class="tab-btn" onclick="alert('Your smile is my world!')">Smile</button>
+                        <button class="tab-btn" onclick="alert('Silence speaks louder.')">Say Nothing</button>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script>
+        /* --- STATE MANAGER --- */
+        const STATE_MANAGER = {
+            activeTab: 1,
+            authKey: "17-08-2026",
+            clicks: 50,
+            lastClick: 0,
+            loveProgress: 0,
+            
+            init() {
+                this.renderTabs();
+                this.checkReturnUser();
+                this.initThreeJS();
+                this.initStarCanvas();
+                this.initXO();
+            },
+
+            checkReturnUser() {
+                if(localStorage.getItem('visited')) {
+                    document.querySelector('#auth-overlay h1').innerText = "…em pichi malli chusthunav 🙃🤍…";
+                }
+                localStorage.setItem('visited', 'true');
+            },
+
+            verifyAuth() {
+                const val = document.getElementById('passInput').value;
+                if(val === this.authKey) {
+                    gsap.to("#auth-overlay", { opacity: 0, duration: 1, onComplete: () => {
+                        document.getElementById('auth-overlay').style.display = 'none';
+                        document.getElementById('app-shell').style.display = 'flex';
+                    }});
+                } else {
+                    this.triggerCrackerEffect();
+                }
+            },
+
+            triggerCrackerEffect() {
+                const error = document.getElementById('errorMsg');
+                error.innerText = "Incorrect Key! Systems Overloading...";
+                // Particle physics placeholder
+                setTimeout(() => { error.innerText = ""; }, 3000);
+            },
+
+            renderTabs() {
+                const nav = document.getElementById('tabLinks');
+                for(let i=1; i<=15; i++) {
+                    const btn = document.createElement('button');
+                    btn.className = 'tab-btn';
+                    btn.innerText = `Module ${i}`;
+                    btn.onclick = () => this.switchTab(i);
+                    nav.appendChild(btn);
+                }
+            },
+
+            switchTab(id) {
+                document.querySelectorAll('.module').forEach(m => m.classList.remove('active'));
+                const target = document.getElementById(`tab-${id}`);
+                if(target) target.classList.add('active');
+                
+                if(id === 15) this.handleSilence();
+                if(id === 14) this.boostMeter();
+            },
+
+            handleSilence() {
+                setTimeout(() => {
+                    document.getElementById('silence-loader').style.display = 'none';
+                    document.getElementById('final-choice').style.display = 'block';
+                }, 2000);
+            },
+
+            boostMeter() {
+                this.loveProgress = Math.min(this.loveProgress + 25, 100);
+                gsap.to("#love-bar", { width: this.loveProgress + "%", duration: 1 });
+                if(this.loveProgress === 100) {
+                    alert("Welcome to the 16th World! ❤️");
+                }
+            },
+
+            initThreeJS() {
+                const scene = new THREE.Scene();
+                const camera = new THREE.PerspectiveCamera(75, window.innerWidth/window.innerHeight, 0.1, 1000);
+                const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+                renderer.setSize(window.innerWidth, window.innerHeight);
+                document.getElementById('canvas-container').appendChild(renderer.domElement);
+
+                // Moon
+                const geo = new THREE.SphereGeometry(2, 64, 64);
+                const mat = new THREE.MeshStandardMaterial({ color: 0xaaaaaa, roughness: 0.8 });
+                const moon = new THREE.Mesh(geo, mat);
+                scene.add(moon);
+
+                // Lighting
+                const pLight = new THREE.PointLight(0xffffff, 1.5);
+                pLight.position.set(5, 5, 5);
+                scene.add(pLight);
+                scene.add(new THREE.AmbientLight(0x222222));
+
+                camera.position.z = 5;
+
+                const animate = () => {
+                    requestAnimationFrame(animate);
+                    moon.rotation.y += 0.005;
+                    renderer.render(scene, camera);
+                };
+                animate();
+            },
+
+            initXO() {
+                const grid = document.getElementById('xoGrid');
+                let board = Array(9).fill(null);
+                let isHeart = true;
+
+                for(let i=0; i<9; i++) {
+                    const cell = document.createElement('div');
+                    cell.className = 'xo-cell';
+                    cell.onclick = () => {
+                        if(board[i]) return;
+                        board[i] = isHeart ? '❤️' : '🌙';
+                        cell.innerText = board[i];
+                        isHeart = !isHeart;
+                        if(this.checkWin(board)) {
+                            document.getElementById('xoStatus').innerText = "Congratulations Viraajitha...";
+                        }
+                    };
+                    grid.appendChild(cell);
+                }
+            },
+
+            checkWin(b) {
+                const wins = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+                return wins.some(w => b[w[0]] && b[w[0]] === b[w[1]] && b[w[0]] === b[w[2]]);
+            },
+
+            initStarCanvas() {
+                const c = document.getElementById('star-canvas');
+                const ctx = c.getContext('2d');
+                c.width = c.offsetWidth; c.height = 300;
+                
+                c.onclick = (e) => {
+                    ctx.fillStyle = "#d4af37";
+                    ctx.font = "12px Inter";
+                    ctx.fillText("Vijju ★", e.offsetX, e.offsetY);
+                };
+            }
+        };
+
+        // Promise Logic
+        document.getElementById('promiseBtn').onclick = () => {
+            const now = Date.now();
+            if(now - STATE_MANAGER.lastClick < 800) return;
+            
+            STATE_MANAGER.clicks--;
+            STATE_MANAGER.lastClick = now;
+            document.getElementById('clickCountDisplay').innerText = `Clicks Left: ${STATE_MANAGER.clicks}`;
+            
+            if(STATE_MANAGER.clicks <= 0) {
+                document.getElementById('promiseBtn').style.display = 'none';
+                document.getElementById('promiseFinal').style.display = 'block';
+            }
+        };
+
+        window.onload = () => STATE_MANAGER.init();
+    </script>
+</body>
+  </html>
+
